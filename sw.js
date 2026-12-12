@@ -1,6 +1,6 @@
 // Hadaf phone app: works fully offline. App files come from the cache first
 // and are refreshed in the background; data never passes through here.
-const CACHE = 'hadaf-vc371286b7a';
+const CACHE = 'hadaf-v025cad7141';
 const FILES = ['./', 'index.html', 'app.css', 'app.js', 'local-api.js', 'mode.js', 'icon.svg', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'maskable-512.png', 'apple-180.png'];
 self.addEventListener('install', e => {

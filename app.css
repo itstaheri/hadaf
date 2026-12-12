@@ -60,7 +60,7 @@ main { min-width: 0; padding-bottom: calc(var(--tabbar-h) + 22px + env(safe-area
 .sync { order: 1; }
 .sync:empty { display: none; }
 .timer { order: 1; margin-inline-start: auto; display: flex; align-items: center; gap: 8px; }
-.view { padding: 2px 16px 24px; max-width: 1240px; }
+.view { padding: 2px 16px 24px; }
 
 /* tab bar (phone) */
 .tabbar { position: fixed; z-index: 40; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); height: var(--tabbar-h);
@@ -355,7 +355,8 @@ dialog h2 { margin: 0 0 16px; font-size: 19px; font-weight: 900; line-height: 1.
   .titles { flex: 1 1 auto; order: 0; }
   .titles h1 { font-size: 28px; }
   .top-actions, .sync, .timer { order: 1; margin: 0; }
-  .view { flex: 1; overflow: auto; padding: 4px 30px 44px; }
+  .view { flex: 1; overflow: auto; padding: 4px max(30px, calc((100% - 1240px) / 2)) 44px; }
+  .topbar { padding-inline: max(30px, calc((100% - 1240px) / 2)); }
   .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .grid { gap: 16px; }
