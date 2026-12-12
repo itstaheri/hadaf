@@ -89,6 +89,7 @@ const ICONS = {
   stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   back: '<path d="m9 18 6-6-6-6"/>',
+  grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>',
   cloud: '<path d="M17.5 19H7a5 5 0 1 1 1.1-9.9A6 6 0 0 1 19.5 11 4 4 0 0 1 17.5 19z"/>',
   sync: '<path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/>',
 };
@@ -213,7 +214,18 @@ const NAV = [
 let counts = {};
 function renderNav(active) {
   $('#nav').innerHTML = NAV.map(n => n ? `<a href="#/${n[0]}" class="${active === n[0] ? 'active' : ''}">${icon(n[2])}<span>${n[1]}</span>${n[3] && counts[n[3]] ? `<b class="count">${fa(counts[n[3]])}</b>` : ''}</a>` : '<div class="sep"></div>').join('');
+  const tab = (sec, label, ic, cnt) => `<a href="#/${sec}" class="${active === sec ? 'active' : ''}" ${active === sec ? 'aria-current="page"' : ''}>${icon(ic)}<span>${label}</span>${cnt && counts[cnt] ? `<b class="count">${fa(counts[cnt])}</b>` : ''}</a>`;
+  const inMore = !['today', 'algorithms', 'vocab'].includes(active);
+  $('#tabbar').innerHTML = tab('today', 'امروز', 'home') + tab('algorithms', 'الگوریتم', 'code', 'problems') +
+    `<button class="fab" data-act="quick" aria-label="ثبت سریع"><span class="gem">${icon('plus')}</span></button>` +
+    tab('vocab', 'لغات', 'cards', 'vocab') +
+    `<a href="#" data-act="more" class="${inMore ? 'active' : ''}">${icon('grid')}<span>بیشتر</span>${counts.homework ? `<b class="count">${fa(counts.homework)}</b>` : ''}</a>`;
 }
+const sheet = $('#sheet');
+sheet.addEventListener('click', e => { if (e.target === sheet) sheet.close(); });
+function openSheet(html) { $('#sheet-body').innerHTML = html; sheet.showModal(); }
+const tile = (attrs, ic, label, on) => `<${attrs.startsWith('href') ? 'a' : 'button'} class="tile ${on ? 'on' : ''}" ${attrs}><span class="ti">${icon(ic)}</span>${label}</${attrs.startsWith('href') ? 'a' : 'button'}>`;
+
 async function refreshCounts() {
   try { counts = await GET('/api/counts'); renderNav(currentSection); } catch { }
 }
@@ -230,9 +242,15 @@ const empty = (msg, emoji = '🌱') => `<div class="empty"><div class="big">${em
 
 // ---------------------------------------------------------------- actions (event delegation)
 const ACT = {};
+ACT['more'] = () => openSheet(`<h2>همه بخش‌ها</h2><div class="tiles">${NAV.filter(Boolean).map(n => tile(`href="#/${n[0]}"`, n[2], n[1] + (n[3] && counts[n[3]] ? ` <span class="badge b-danger">${fa(counts[n[3]])}</span>` : ''), currentSection === n[0])).join('')}</div>`);
+ACT['quick'] = () => openSheet(`<h2>ثبت سریع</h2><div class="tiles">
+  ${tile('data-act="task-new"', 'check', 'کار جدید')}${tile('data-act="problem-new"', 'code', 'مسئلهٔ جدید')}${tile('data-act="vocab-new"', 'cards', 'لغت جدید')}
+  ${tile('data-act="timer-start"', 'clock', 'تایمر تمرکز')}${tile('data-act="log-add"', 'chart', 'ثبت زمان مطالعه')}${tile('data-act="book-new"', 'book', 'کتاب جدید')}
+  ${tile('data-act="goal-new"', 'target', 'هدف جدید')}${tile('href="#/language"', 'lang', 'جلسهٔ کلاس زبان')}</div>`);
 document.addEventListener('click', async e => {
   const go = e.target.closest('[data-go]');
   const a = e.target.closest('[data-act]');
+  if (sheet.open && e.target.closest('#sheet a, #sheet button')) sheet.close();
   if (a && ACT[a.dataset.act]) {
     e.preventDefault(); e.stopPropagation();
     try { await ACT[a.dataset.act](a.dataset, a); } catch (err) { toast(err.message, true); }
@@ -416,7 +434,7 @@ async function pageToday() {
   renderNav('today');
   const weekMin = d.week.reduce((s, r) => s + Number(r.minutes || 0), 0);
   const overdue = d.tasks.filter(t => t.due_date && t.due_date < d.today).length;
-  header('امروز', esc(jd(d.today, 'full')), btn('log-add', 'ثبت زمان دستی', 'plus'));
+  header('امروز', '', btn('log-add', 'ثبت زمان', 'plus', 'sm'));
 
   const probs = d.due_problems.length ? `<div class="list">${d.due_problems.map(p => `
       <div class="item"><div class="main"><div class="title"><a href="#/algorithms/${p.id}">${esc(p.title)}</a></div>
@@ -457,27 +475,57 @@ async function pageToday() {
         ${g.target_date ? `<span class="countdown ${daysFrom(g.target_date) < 30 ? 'badge b-warn' : 'muted'}">${daysFrom(g.target_date) >= 0 ? fa(daysFrom(g.target_date)) + ' روز مانده' : 'مهلت گذشته'}</span>` : ''}</div>`).join('')}</div>`
     : empty('هنوز هدفی تعریف نکرده‌ای. <a href="#/goals">اولین هدف را بساز</a>', '🎯');
 
-  view(`
-    <div class="grid g4">
-      <div class="card stat accent"><span class="num">${fa(d.due_problems.length)}</span><span class="lbl">الگوریتم برای مرور</span></div>
-      <a class="card stat" href="#/vocab"><span class="num">${fa(d.vocab_due)}</span><span class="lbl">لغت برای مرور</span></a>
-      <div class="card stat"><span class="num">${fa(d.tasks.length)}</span><span class="lbl">کار نزدیک${overdue ? ` · <b style="color:var(--danger)">${fa(overdue)} عقب‌افتاده</b>` : ''}</span></div>
-      <div class="card stat"><span class="num">🔥 ${fa(d.streak)}</span><span class="lbl">روز پیاپی · این هفته ${esc(fmtMin(weekMin))}</span></div>
-    </div>
-    <div class="grid g2" style="margin-top:16px">
-      <div class="card"><h3>${icon('code')} مرور امروز الگوریتم‌ها <span class="grow"></span><a class="small" href="#/algorithms">همه</a></h3>${probs}</div>
-      <div class="card"><h3>${icon('check')} کارها <span class="grow"></span>${btn('task-new', '', 'plus', 'icon')}</h3>${tasks}</div>
-      <div class="card"><h3>${icon('lang')} تکلیف کلاس زبان برای جلسه بعد</h3>${hw}</div>
-      <div class="card"><h3>${icon('target')} اهداف</h3>${goals}</div>
-      <div class="card"><h3>${icon('book')} در حال مطالعه</h3>${books}</div>
-      <div class="card"><h3>${icon('play')} دوره‌ها و ویدیوها</h3>${courses}</div>
-    </div>
-    <div class="grid g2" style="margin-top:16px; grid-template-columns: minmax(0,1.6fr) minmax(0,1fr)">
-      <div class="card"><h3>${icon('chart')} فعالیت ۶ ماه اخیر</h3>${heatmap(d.activity)}</div>
-      <div class="card"><h3>${icon('clock')} ۷ روز اخیر</h3>${kindBars(d.week)}</div>
+  view(`${todayHero(d, overdue, weekMin)}
+    <div class="today-grid">
+      <div class="col">
+        <div class="card" id="due-card"><h3>${icon('code')} مرور الگوریتم‌ها <span class="grow"></span><a class="small" href="#/algorithms">همه</a></h3>${probs}</div>
+        <div class="card"><h3>${icon('check')} کارهای نزدیک <span class="grow"></span>${btn('task-new', '', 'plus', 'icon', 'aria-label="کار جدید"')}</h3>${tasks}</div>
+        <div class="card"><h3>${icon('lang')} تکلیف جلسهٔ بعد</h3>${hw}</div>
+      </div>
+      <div class="col">
+        <div class="card"><h3>${icon('book')} در حال مطالعه</h3>${books}</div>
+        <div class="card"><h3>${icon('play')} دوره‌ها و ویدیوها</h3>${courses}</div>
+        <div class="card"><h3>${icon('target')} اهداف</h3>${goals}</div>
+        <div class="card"><h3>${icon('clock')} هفتهٔ اخیر <span class="grow"></span><a class="small" href="#/log">گزارش کامل</a></h3>${kindBars(d.week)}</div>
+      </div>
     </div>`);
 }
 
+// the Today header: date, what is waiting, streak and the last 12 weeks as tiles
+function todayHero(d, overdue, weekMin) {
+  let p = {};
+  try { p = Object.fromEntries(jFmt.formatToParts(parseISO(d.today)).map(x => [x.type, x.value])); } catch { }
+  const parts = [];
+  const n = (v, word) => `<b>${fa(v)}</b> ${word}`;
+  if (d.due_problems.length) parts.push(`<a href="#/algorithms">${n(d.due_problems.length, 'مسئله برای مرور')}</a>`);
+  if (d.vocab_due) parts.push(`<a href="#/vocab">${n(d.vocab_due, 'لغت')}</a>`);
+  const near = d.tasks.length;
+  if (near) parts.push(`<a href="#/goals">${n(near, 'کار نزدیک')}</a>${overdue ? ` (${fa(overdue)} تا عقب‌افتاده)` : ''}`);
+  if (d.homework.length) parts.push(`<a href="#/language">تکلیف کلاس زبان</a>`);
+  const say = parts.length
+    ? `امروز ${parts.length > 1 ? parts.slice(0, -1).join('، ') + ' و ' + parts[parts.length - 1] : parts[0]} داری.`
+    : `<span class="ok">برای امروز چیزی عقب نیفتاده.</span> وقت خوبی است برای یک مسئلهٔ تازه یا چند صفحه کتاب.`;
+
+  const map = {}; (d.activity || []).forEach(r => { map[r.date] = r; });
+  const end = parseISO(d.today), start = parseISO(addDaysISO(d.today, -83));
+  start.setDate(start.getDate() - ((start.getDay() + 1) % 7));
+  const last = new Date(end); last.setDate(last.getDate() + ((5 - last.getDay() + 7) % 7));
+  let cells = '', i = 0;
+  for (const x = new Date(start); x <= last; x.setDate(x.getDate() + 1), i++) {
+    const k = iso(x), r = map[k], m = r ? Number(r.minutes) : 0;
+    const lvl = !r ? 0 : m >= 120 ? 4 : m >= 60 ? 3 : m >= 30 ? 2 : 1;
+    cells += `<i style="--n:${i}" class="${x > end ? 'future' : 'l' + lvl}${k === d.today ? ' now' : ''}" title="${esc(jd(k, 'week'))}${r ? ' — ' + esc(fmtMin(m)) : ''}"></i>`;
+  }
+  return `<section class="hero" aria-label="خلاصهٔ امروز">
+    <div class="hero-top">
+      <div class="hero-date"><span class="day">${esc(p.day || '')}</span><span class="month">${esc(p.month || '')} ${esc(p.year || '')}</span><div class="wd">${esc(p.weekday || '')}</div></div>
+      <div class="streak ${d.streak ? '' : 'zero'}" title="روزهای پیاپی با فعالیت"><b>${fa(d.streak)}</b><span>روز پیاپی</span></div>
+    </div>
+    <p class="hero-say">${say}</p>
+    <div class="hero-tiles" aria-hidden="true">${cells}</div>
+    <div class="hero-foot"><span>این هفته ${esc(fmtMin(weekMin))} مطالعه</span><span>۱۲ هفتهٔ اخیر</span></div>
+  </section>`;
+}
 ACT['log-add'] = async () => {
   const v = await formModal({
     title: 'ثبت زمان دستی',
